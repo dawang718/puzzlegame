@@ -679,7 +679,7 @@ function render() {
         } 
         else if (obj && obj.type === 'flower') {
           const open = gameState.settled || fullyConnected;
-          const imgName = open ? './flower2.png' : './flower1.png';
+          const imgName = open ? './kai.png' : './bao.png';
           cell.innerHTML = `<div class="flower ${open ? 'open' : 'closed'}"><div class="img-fill" style="background-image:url('${imgName}')"></div></div>`;
         } 
         else if (obj && obj.type === 'rock') {
