@@ -203,48 +203,54 @@
     z-index: 2;
   }
 
-  /* 统一图片铺满样式 */
   .img-fill {
-    position: relative; /* 为了伪元素动画 */
+    position: relative;
     width: 100%;
     height: 100%;
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
     transition: transform 0.2s ease;
-    overflow: hidden; /* 防止流光溢出 */
+    overflow: hidden;
   }
   
-  /* 🌟 新增：水管水流光影效果 */
+  /* 水管水流光影效果 */
   .water-flow::after {
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(
-      90deg, 
-      transparent 0%, 
-      rgba(255, 255, 255, 0.5) 50%, 
-      transparent 100%
-    );
+    background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.5) 50%, transparent 100%);
     background-size: 200% 100%;
     animation: flowEffect 1.5s infinite linear;
     pointer-events: none;
-    mix-blend-mode: overlay; /* 叠加模式让水光更自然 */
+    mix-blend-mode: overlay;
   }
-
   @keyframes flowEffect {
     0%   { background-position: 200% 0; }
     100% { background-position: -200% 0; }
   }
   
-  /* 花朵绽放动画 */
-  .flower.open .img-fill {
-    animation: bloom 0.6s ease;
+  /* 🌟 花朵绽放与闪光特效 */
+  .flower.open .flower-content {
+    /* 0.6s 放大弹出，随后无缝衔接光晕呼吸闪烁 */
+    animation: bloom 0.6s ease-out forwards, flashGlow 1.5s infinite alternate 0.6s;
   }
+  
   @keyframes bloom {
     0%   { transform: scale(0.55) rotate(-12deg); }
     60%  { transform: scale(1.22) rotate(6deg); }
     100% { transform: scale(1.1) rotate(0); }
+  }
+
+  @keyframes flashGlow {
+    0% { 
+      filter: drop-shadow(0 0 5px #fff) brightness(1); 
+      transform: scale(1.1);
+    }
+    100% { 
+      filter: drop-shadow(0 0 25px #fff) drop-shadow(0 0 40px #ffd54f) brightness(1.4); 
+      transform: scale(1.15); /* 伴随呼吸微微放大 */
+    }
   }
 
   #message, #garden-msg {
@@ -392,6 +398,30 @@
 </div>
 
 <script>
+// ==================== 内部绘制：备用花朵兜底 ====================
+const IRIS_BUD_SVG = `
+<svg viewBox="0 0 100 100" class="flower-content" style="width:100%;height:100%;filter:drop-shadow(0 0 4px rgba(0,0,0,0.1))">
+  <path d="M50 90 Q40 60 30 80 Q45 85 50 90 Z" fill="#88b08e" stroke="#486a4e" stroke-width="1"/>
+  <path d="M50 90 Q60 60 70 80 Q55 85 50 90 Z" fill="#88b08e" stroke="#486a4e" stroke-width="1"/>
+  <path d="M50 90 L50 50" stroke="#88b08e" stroke-width="3" stroke-linecap="round"/>
+  <path d="M50 55 Q40 50 42 35 Q50 45 58 35 Q60 50 50 55 Z" fill="#b0d4b4" stroke="#486a4e" stroke-width="1.5"/>
+  <path d="M50 35 Q30 30 35 15 Q45 5 50 15 Q55 5 65 15 Q70 30 50 35 Z" fill="#9d84c4" stroke="#563e78" stroke-width="1.5"/>
+  <path d="M50 32 Q38 25 42 12 Q50 20 58 12 Q62 25 50 32 Z" fill="#baa6d8" stroke="#563e78" stroke-width="1"/>
+</svg>`;
+
+const IRIS_OPEN_SVG = `
+<svg viewBox="0 0 100 100" class="flower-content" style="width:100%;height:100%;filter:drop-shadow(0 0 6px rgba(186,104,200,0.4))">
+  <path d="M50 90 Q35 60 20 75 Q40 85 50 90 Z" fill="#88b08e" stroke="#486a4e" stroke-width="1"/>
+  <path d="M50 90 Q65 60 80 75 Q60 85 50 90 Z" fill="#88b08e" stroke="#486a4e" stroke-width="1"/>
+  <path d="M50 90 L50 50" stroke="#88b08e" stroke-width="3" stroke-linecap="round"/>
+  <path d="M50 55 Q40 50 42 35 Q50 45 58 35 Q60 50 50 55 Z" fill="#b0d4b4" stroke="#486a4e" stroke-width="1.5"/>
+  <path d="M50 35 Q35 30 38 15 Q45 5 50 12 Q55 5 62 15 Q65 30 50 35 Z" fill="#9d84c4" stroke="#563e78" stroke-width="1.5"/>
+  <path d="M45 35 Q15 40 20 60 Q30 65 45 40 Z" fill="#8462af" stroke="#563e78" stroke-width="1.5"/>
+  <path d="M55 35 Q85 40 80 60 Q70 65 55 40 Z" fill="#8462af" stroke="#563e78" stroke-width="1.5"/>
+  <path d="M45 35 Q35 45 40 50" stroke="#e8c870" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <path d="M55 35 Q65 45 60 50" stroke="#e8c870" stroke-width="2" fill="none" stroke-linecap="round"/>
+</svg>`;
+
 // ==================== 鲜花定义 (用于花园里的名画) ====================
 function flowerSVG(id) {
   switch (id) {
@@ -491,17 +521,35 @@ const MAX_LEN = 8;
 
 function newLevel() {
   for (let outer = 0; outer < 120; outer++) {
-    const srcRow = randInt(1, 5);
-    const src = { r: srcRow, c: 0 };
-
-    const flowerType = randInt(0, 2);
-    let flowerPos, flowerNeedBit, end;
-    if (flowerType === 0) { const c = randInt(1, 5); flowerPos = { r: 0, c }; flowerNeedBit = DIRS.N.bit; end = { r: 1, c }; }
-    else if (flowerType === 1) { const r = randInt(1, 5); flowerPos = { r, c: 6 }; flowerNeedBit = DIRS.E.bit; end = { r, c: 5 }; }
-    else { const c = randInt(1, 5); flowerPos = { r: 6, c }; flowerNeedBit = DIRS.S.bit; end = { r: 5, c }; }
+    // 🌟 1. 获取所有外圈非角格坐标池
+    const outerCells = [];
+    for (let i = 1; i <= 5; i++) {
+      outerCells.push({ r: i, c: 0 }); // 左边
+      outerCells.push({ r: 0, c: i }); // 上边
+      outerCells.push({ r: i, c: 6 }); // 右边
+      outerCells.push({ r: 6, c: i }); // 下边
+    }
+    shuffle(outerCells);
     
-    const start = { r: srcRow, c: 1 };
+    // 随机抽取两个不同位置作为水源和花朵
+    const src = outerCells[0];
+    const flowerPos = outerCells[1];
 
+    // 计算水源的位置方向、起始点、以及需要的接口
+    let srcBit, start, startOppBit;
+    if (src.c === 0) { srcBit = DIRS.E.bit; startOppBit = DIRS.W.bit; start = { r: src.r, c: 1 }; }
+    else if (src.r === 0) { srcBit = DIRS.S.bit; startOppBit = DIRS.N.bit; start = { r: 1, c: src.c }; }
+    else if (src.c === 6) { srcBit = DIRS.W.bit; startOppBit = DIRS.E.bit; start = { r: src.r, c: 5 }; }
+    else if (src.r === 6) { srcBit = DIRS.N.bit; startOppBit = DIRS.S.bit; start = { r: 5, c: src.c }; }
+
+    // 计算花朵的位置方向、终止点、以及需要的接口
+    let flowerNeedBit, end;
+    if (flowerPos.c === 0) { flowerNeedBit = DIRS.E.bit; end = { r: flowerPos.r, c: 1 }; }
+    else if (flowerPos.r === 0) { flowerNeedBit = DIRS.S.bit; end = { r: 1, c: flowerPos.c }; }
+    else if (flowerPos.c === 6) { flowerNeedBit = DIRS.W.bit; end = { r: flowerPos.r, c: 5 }; }
+    else if (flowerPos.r === 6) { flowerNeedBit = DIRS.N.bit; end = { r: 5, c: flowerPos.c }; }
+
+    // 生成路径
     let path = null;
     for (let attempt = 0; attempt < 300; attempt++) {
       const p = generatePath(start, end);
@@ -509,14 +557,15 @@ function newLevel() {
     }
     if (!path) continue;
 
+    // 分配管道
     const pipeMasks = new Map();
     const L = path.length;
     let invalid = false;
     for (let i = 0; i < L; i++) {
       const cur = path[i];
       let mask;
-      if (L === 1) { mask = DIRS.W.bit | flowerNeedBit; }
-      else if (i === 0) { mask = DIRS.W.bit | directionBit(cur, path[1]); }
+      if (L === 1) { mask = startOppBit | flowerNeedBit; }
+      else if (i === 0) { mask = startOppBit | directionBit(cur, path[1]); }
       else if (i === L - 1) { mask = directionBit(cur, path[i - 1]) | flowerNeedBit; }
       else { mask = directionBit(cur, path[i - 1]) | directionBit(cur, path[i + 1]); }
       
@@ -560,25 +609,33 @@ function newLevel() {
 
     let tries = 0, preWin = true;
     while (tries < 20) {
-      const ws = computeWaterState({ board, src, flowerPos });
+      const ws = computeWaterState({ board, src, flowerPos, startOppBit });
       if (!isWin({ board }, ws)) { preWin = false; break; }
       assignInner(); tries++;
     }
     if (preWin) continue;
 
-    return { board, src, flowerPos, flowerNeedBit, flowerType, settled: false, waterSet: new Set(), flowerConnected: false, fullyConnected: false };
+    // 将新算出的标识符存入 gameState 中
+    return { board, src, flowerPos, srcBit, startOppBit, flowerNeedBit, settled: false, waterSet: new Set(), flowerConnected: false, fullyConnected: false };
   }
   throw new Error('关卡生成失败');
 }
 
 function computeWaterState(state) {
-  const { board, src, flowerPos } = state;
+  const { board, src, flowerPos, startOppBit } = state;
   const waterSet = new Set(); const queue = []; let flowerConnected = false;
 
-  const first = { r: src.r, c: src.c + 1 };
+  // 🌟 2. 根据水源位置动态计算 first 格子坐标
+  let first = { r: src.r, c: src.c };
+  if (src.c === 0) first.c += 1;
+  else if (src.c === 6) first.c -= 1;
+  else if (src.r === 0) first.r += 1;
+  else if (src.r === 6) first.r -= 1;
+
   if (first.r >= 1 && first.r <= 5 && first.c >= 1 && first.c <= 5) {
     const obj = board[first.r][first.c];
-    if (obj && obj.type === 'pipe' && (obj.mask & DIRS.W.bit)) {
+    // 使用动态算出的 startOppBit 判定
+    if (obj && obj.type === 'pipe' && (obj.mask & startOppBit)) {
       waterSet.add(key(first.r, first.c)); queue.push(first);
     }
   }
@@ -679,8 +736,14 @@ function render() {
         } 
         else if (obj && obj.type === 'flower') {
           const open = gameState.settled || fullyConnected;
+          // 🌟 3. 把图片替换为 bao.png 和 kai.png
           const imgName = open ? './kai.png' : './bao.png';
-          cell.innerHTML = `<div class="flower ${open ? 'open' : 'closed'}"><div class="img-fill" style="background-image:url('${imgName}')"></div></div>`;
+          cell.innerHTML = `
+            <div class="flower ${open ? 'open' : 'closed'}">
+              <img src="${imgName}" class="img-fill flower-content" 
+                   onerror="this.outerHTML = '${open ? IRIS_OPEN_SVG.replace(/'/g, "\\'") : IRIS_BUD_SVG.replace(/'/g, "\\'")}'" 
+                   style="object-fit:cover;">
+            </div>`;
         } 
         else if (obj && obj.type === 'rock') {
           let rot = 0;
@@ -695,8 +758,6 @@ function render() {
         if (obj && obj.type === 'pipe') {
           const watered = gameState.waterSet.has(key(r, c));
           const style = getPipeStyle(obj.mask, watered);
-          
-          // 🌟 核心修改：如果是通水状态，给 div 加上 water-flow 类
           const flowClass = watered ? ' water-flow' : '';
           cell.innerHTML = `<div class="img-fill${flowClass}" style="background-image:url('${style.img}'); transform:rotate(${style.rotate}deg)"></div>`;
         } else if (obj && obj.type === 'grass') {
